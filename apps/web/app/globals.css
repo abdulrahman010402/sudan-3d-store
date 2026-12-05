@@ -1,0 +1,4 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body { font-family: "Cairo", "IBM Plex Sans Arabic", system-ui, sans-serif; }

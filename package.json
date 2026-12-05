@@ -1,0 +1,29 @@
+{
+  "name": "sudan-3d-store",
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @store/web",
+    "build": "npm run build -w @store/web",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "db:generate": "npm run generate -w @store/database",
+    "db:migrate": "npm run migrate -w @store/database",
+    "db:seed": "npm run seed -w @store/database",
+    "db:reset": "npm run reset -w @store/database",
+    "setup": "npm install && npm run infra:up && npm run db:generate && npm run db:migrate && npm run db:seed"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "puppeteer-core": "^25.19.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.8"
+  }
+}

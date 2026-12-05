@@ -1,0 +1,474 @@
+// Source: engineering doc section 5.3 (ERD). Money is DECIMAL(14,2) in SDG.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  VERIFIER
+  DISPATCHER
+  CONTENT_MGR
+  VENDOR
+  CUSTOMER
+}
+
+enum DisplayMode {
+  HANG_RAIL
+  BAG_RAIL
+  ORBIT
+  LAB_360
+  GRID
+}
+
+enum ProductType {
+  APPAREL
+  FASHION_ACC
+  PHONE_ACC
+}
+
+enum ZoneType {
+  ZONE_A_ATBARA_LOCAL
+  ZONE_B_INTERCITY
+}
+
+enum PaymentPolicy {
+  COD
+  PREPAID_FULL
+}
+
+enum OrderStatus {
+  CREATED
+  CONFIRMED_COD
+  AWAITING_PAYMENT
+  PAYMENT_UNDER_REVIEW
+  PAYMENT_REJECTED
+  PAID_CONFIRMED
+  PREPARING
+  OUT_FOR_LOCAL_DELIVERY
+  SHIPPED_INTERCITY
+  DELIVERED
+  DELIVERY_FAILED
+  RETURN_REQUESTED
+  REFUNDED_OR_EXCHANGED
+  EXPIRED_CANCELLED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  COD
+  BANKAK
+  OCASH
+  FAWRY
+  MYCASHI
+  BRAVO
+  SYBERPAY
+}
+
+enum PaymentFlow {
+  API_AUTO
+  MANUAL_RECEIPT
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUBMITTED
+  VERIFIED
+  REJECTED
+  REFUNDED
+}
+
+enum CarrierType {
+  LOCAL_COURIER
+  INTERCITY_BUS
+  LOGISTICS_CO
+}
+
+model Vendor {
+  id             String     @id @default(uuid()) @db.Uuid
+  name           String
+  slug           String     @unique
+  isDefault      Boolean    @default(false) @map("is_default")
+  commissionRate Decimal    @default(0) @map("commission_rate") @db.Decimal(5, 2)
+  status         String     @default("ACTIVE")
+  products       Product[]
+  users          User[]
+  subOrders      SubOrder[]
+
+  @@map("vendors")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  vendorId     String?  @map("vendor_id") @db.Uuid
+  fullName     String   @map("full_name")
+  phone        String   @unique
+  passwordHash String?  @map("password_hash")
+  role         Role     @default(CUSTOMER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  vendor       Vendor?  @relation(fields: [vendorId], references: [id])
+  orders       Order[]
+  verifiedTxs  PaymentTransaction[]
+  auditLogs    AuditLog[]
+  sessions     Session[]
+
+  @@map("users")
+}
+
+model Category {
+  id              String      @id @default(uuid()) @db.Uuid
+  parentId        String?     @map("parent_id") @db.Uuid
+  nameAr          String      @map("name_ar")
+  nameEn          String      @map("name_en")
+  slug            String      @unique
+  displayMode     DisplayMode @default(GRID) @map("display_mode")
+  attributeSchema Json        @default("{}") @map("attribute_schema")
+  parent          Category?   @relation("CategoryTree", fields: [parentId], references: [id])
+  children        Category[]  @relation("CategoryTree")
+  products        Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id                String           @id @default(uuid()) @db.Uuid
+  vendorId          String           @map("vendor_id") @db.Uuid
+  categoryId        String           @map("category_id") @db.Uuid
+  titleAr           String           @map("title_ar")
+  titleEn           String?          @map("title_en")
+  slug              String           @unique
+  heroBgHex         String?          @map("hero_bg_hex")
+  isFeaturedHero    Boolean          @default(false) @map("is_featured_hero")
+  basePriceSdg      Decimal          @map("base_price_sdg") @db.Decimal(14, 2)
+  compareAtPriceSdg Decimal?         @map("compare_at_price_sdg") @db.Decimal(14, 2)
+  productType       ProductType      @map("product_type")
+  dynamicAttributes Json             @default("{}") @map("dynamic_attributes")
+  isActive          Boolean          @default(true) @map("is_active")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  vendor            Vendor           @relation(fields: [vendorId], references: [id])
+  category          Category         @relation(fields: [categoryId], references: [id])
+  variants          ProductVariant[]
+  assets3d          Product3DAsset[]
+
+  @@index([categoryId])
+  @@index([vendorId])
+  // GIN index on dynamic_attributes is added in the migration SQL (Prisma cannot express jsonb_path_ops).
+  @@map("products")
+}
+
+model ProductVariant {
+  id               String   @id @default(uuid()) @db.Uuid
+  productId        String   @map("product_id") @db.Uuid
+  sku              String   @unique
+  size             String?
+  colorName        String?  @map("color_name")
+  colorHex         String?  @map("color_hex")
+  priceOverrideSdg Decimal? @map("price_override_sdg") @db.Decimal(14, 2)
+  stockQty         Int      @default(0) @map("stock_qty")
+  reservedQty      Int      @default(0) @map("reserved_qty")
+  product          Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  compatibleModels VariantPhoneModel[]
+  lookbookItems    LookbookItem[]
+  orderItems       OrderItem[]
+
+  @@index([productId])
+  // CHECK constraints (stock_qty >= 0, reserved_qty >= 0, reserved_qty <= stock_qty) live in the migration SQL.
+  @@map("product_variants")
+}
+
+model Product3DAsset {
+  id             String       @id @default(uuid()) @db.Uuid
+  productId      String       @map("product_id") @db.Uuid
+  glbUrl         String       @map("glb_url")
+  posterWebpUrl  String?      @map("poster_webp_url")
+  fileSizeKb     Int          @map("file_size_kb")
+  cameraDefaults Json         @default("{}") @map("camera_defaults")
+  isPrimary      Boolean      @default(false) @map("is_primary")
+  product        Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  hotspots       Hotspot3D[]
+
+  @@index([productId])
+  @@map("product_3d_assets")
+}
+
+model Hotspot3D {
+  id            String         @id @default(uuid()) @db.Uuid
+  assetId       String         @map("asset_id") @db.Uuid
+  posX          Float          @map("pos_x")
+  posY          Float          @map("pos_y")
+  posZ          Float          @map("pos_z")
+  labelAr       String         @map("label_ar")
+  descriptionAr String?        @map("description_ar")
+  asset         Product3DAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@map("hotspots_3d")
+}
+
+model PhoneBrand {
+  id     Int          @id @default(autoincrement())
+  name   String       @unique
+  models PhoneModel[]
+
+  @@map("phone_brands")
+}
+
+model PhoneModel {
+  id              Int      @id @default(autoincrement())
+  brandId         Int      @map("brand_id")
+  modelName       String   @map("model_name")
+  chargingPort    String   @map("charging_port")
+  supportsMagsafe Boolean  @default(false) @map("supports_magsafe")
+  brand           PhoneBrand @relation(fields: [brandId], references: [id])
+  variants        VariantPhoneModel[]
+
+  @@unique([brandId, modelName])
+  @@map("phone_models")
+}
+
+/// Join table for PRODUCT_VARIANTS }o--o{ PHONE_MODELS
+model VariantPhoneModel {
+  variantId    String         @map("variant_id") @db.Uuid
+  phoneModelId Int            @map("phone_model_id")
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  phoneModel   PhoneModel     @relation(fields: [phoneModelId], references: [id], onDelete: Cascade)
+
+  @@id([variantId, phoneModelId])
+  @@map("variant_phone_models")
+}
+
+model Lookbook {
+  id                String         @id @default(uuid()) @db.Uuid
+  titleAr           String         @map("title_ar")
+  modelImageUrl     String?        @map("model_image_url")
+  bundleDiscountPct Decimal        @default(0) @map("bundle_discount_pct") @db.Decimal(5, 2)
+  isActive          Boolean        @default(true) @map("is_active")
+  items             LookbookItem[]
+
+  @@map("lookbooks")
+}
+
+model LookbookItem {
+  id         String         @id @default(uuid()) @db.Uuid
+  lookbookId String         @map("lookbook_id") @db.Uuid
+  variantId  String         @map("variant_id") @db.Uuid
+  sortOrder  Int            @default(0) @map("sort_order")
+  lookbook   Lookbook       @relation(fields: [lookbookId], references: [id], onDelete: Cascade)
+  variant    ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@map("lookbook_items")
+}
+
+model ShippingZone {
+  id             Int      @id @default(autoincrement())
+  stateNameAr    String   @map("state_name_ar")
+  cityNameAr     String   @map("city_name_ar")
+  neighborhoodAr String   @default("") @map("neighborhood_ar")
+  zoneType       ZoneType @map("zone_type")
+  codAllowed     Boolean  @default(false) @map("cod_allowed")
+  shippingFeeSdg Decimal  @map("shipping_fee_sdg") @db.Decimal(14, 2)
+  estimatedDays  String   @map("estimated_days")
+  isActive       Boolean  @default(true) @map("is_active")
+  orders         Order[]
+
+  @@unique([stateNameAr, cityNameAr, neighborhoodAr])
+  @@map("shipping_zones")
+}
+
+model Order {
+  id                  String             @id @default(uuid()) @db.Uuid
+  trackingCode        String             @unique @map("tracking_code")
+  trackingTokenHash   String             @map("tracking_token_hash")
+  userId              String?            @map("user_id") @db.Uuid
+  shippingZoneId      Int                @map("shipping_zone_id")
+  guestName           String?            @map("guest_name")
+  guestPhone          String?            @map("guest_phone")
+  guestWhatsapp       String?            @map("guest_whatsapp")
+  addressDetails      String?            @map("address_details")
+  subtotalSdg         Decimal            @map("subtotal_sdg") @db.Decimal(14, 2)
+  shippingFeeSdg      Decimal            @map("shipping_fee_sdg") @db.Decimal(14, 2)
+  discountSdg         Decimal            @default(0) @map("discount_sdg") @db.Decimal(14, 2)
+  totalSdg            Decimal            @map("total_sdg") @db.Decimal(14, 2)
+  paymentPolicy       PaymentPolicy      @map("payment_policy")
+  status              OrderStatus        @default(CREATED)
+  reservationExpiresAt DateTime?         @map("reservation_expires_at")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  user                User?              @relation(fields: [userId], references: [id])
+  zone                ShippingZone       @relation(fields: [shippingZoneId], references: [id])
+  subOrders           SubOrder[]
+  payments            PaymentTransaction[]
+  shipments           Shipment[]
+  notifications       Notification[]
+
+  @@index([status])
+  @@index([reservationExpiresAt])
+  @@map("orders")
+}
+
+model SubOrder {
+  id                String      @id @default(uuid()) @db.Uuid
+  orderId           String      @map("order_id") @db.Uuid
+  vendorId          String      @map("vendor_id") @db.Uuid
+  vendorSubtotalSdg Decimal     @map("vendor_subtotal_sdg") @db.Decimal(14, 2)
+  fulfillmentStatus String      @default("PENDING") @map("fulfillment_status")
+  order             Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  vendor            Vendor      @relation(fields: [vendorId], references: [id])
+  items             OrderItem[]
+
+  @@map("sub_orders")
+}
+
+model OrderItem {
+  id                String         @id @default(uuid()) @db.Uuid
+  subOrderId        String         @map("sub_order_id") @db.Uuid
+  variantId         String         @map("variant_id") @db.Uuid
+  quantity          Int
+  unitPriceSdg      Decimal        @map("unit_price_sdg") @db.Decimal(14, 2)
+  selectedPhoneModel String?       @map("selected_phone_model")
+  subOrder          SubOrder       @relation(fields: [subOrderId], references: [id], onDelete: Cascade)
+  variant           ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@map("order_items")
+}
+
+model PaymentTransaction {
+  id               String          @id @default(uuid()) @db.Uuid
+  orderId          String          @map("order_id") @db.Uuid
+  provider         PaymentProvider
+  flowType         PaymentFlow     @map("flow_type")
+  amountSdg        Decimal         @map("amount_sdg") @db.Decimal(14, 2)
+  externalTxRef    String?         @map("external_tx_ref")
+  receiptImageKey  String?         @map("receipt_image_key")
+  receiptImageHash String?         @map("receipt_image_hash")
+  senderName       String?         @map("sender_name")
+  status           PaymentStatus   @default(PENDING)
+  verifiedByUserId String?         @map("verified_by_user_id") @db.Uuid
+  rejectionReason  String?         @map("rejection_reason")
+  duplicateOfTxId  String?         @map("duplicate_of_tx_id") @db.Uuid
+  submittedAt      DateTime?       @map("submitted_at")
+  verifiedAt       DateTime?       @map("verified_at")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  verifiedBy       User?           @relation(fields: [verifiedByUserId], references: [id])
+
+  // Replay-fraud prevention (doc 7.1): one transfer reference can be used once per provider.
+  // NULLs are distinct in Postgres, so COD rows without a ref do not collide.
+  @@unique([provider, externalTxRef])
+  @@index([receiptImageHash])
+  @@map("payment_transactions")
+}
+
+model Shipment {
+  id                 String      @id @default(uuid()) @db.Uuid
+  orderId            String      @map("order_id") @db.Uuid
+  carrierType        CarrierType @map("carrier_type")
+  carrierName        String?     @map("carrier_name")
+  waybillNumber      String?     @map("waybill_number")
+  waybillImageKey    String?     @map("waybill_image_key")
+  driverOrOfficePhone String?    @map("driver_or_office_phone")
+  expectedArrival    DateTime?   @map("expected_arrival")
+  shippedAt          DateTime?   @map("shipped_at")
+  deliveredAt        DateTime?   @map("delivered_at")
+  order              Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("shipments")
+}
+
+/// Append-only record of every financial / permission decision (doc NFR Security).
+/// Immutability is enforced by a DB trigger in the migration SQL.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  data       Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at")
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+/// Staff/customer login sessions. Only the SHA-256 of the cookie token is stored.
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Store account details shown to customers for manual transfers. Editable by the owner (settings:manage).
+model PaymentAccount {
+  id             String          @id @default(uuid()) @db.Uuid
+  provider       PaymentProvider @unique
+  displayNameAr  String          @map("display_name_ar")
+  accountName    String          @map("account_name")
+  accountNumber  String          @map("account_number")
+  instructionsAr String?         @map("instructions_ar")
+  isActive       Boolean         @default(true) @map("is_active")
+  /// True until the owner enters real details. Placeholder accounts are hidden from customers in production.
+  isPlaceholder  Boolean         @default(true) @map("is_placeholder")
+  sortOrder      Int             @default(0) @map("sort_order")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  @@map("payment_accounts")
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+/// Outbox for customer WhatsApp messages (FR-09.1). Written in the same transaction as the order change; sent by the dispatcher or by staff via wa.me.
+model Notification {
+  id               String             @id @default(uuid()) @db.Uuid
+  orderId          String             @map("order_id") @db.Uuid
+  event            String
+  toPhone          String             @map("to_phone")
+  body             String
+  status           NotificationStatus @default(PENDING)
+  attempts         Int                @default(0)
+  lastError        String?            @map("last_error")
+  dedupeKey        String             @unique @map("dedupe_key")
+  channel          String?
+  providerMessageId String?           @map("provider_message_id")
+  nextAttemptAt    DateTime           @default(now()) @map("next_attempt_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  sentAt           DateTime?          @map("sent_at")
+  sentByUserId     String?            @map("sent_by_user_id") @db.Uuid
+  order            Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([orderId])
+  @@map("notifications")
+}
+
+/// Every authenticated gateway webhook, kept for idempotency (provider + eventId) and as the finance audit trail.
+model WebhookEvent {
+  id         String          @id @default(uuid()) @db.Uuid
+  provider   PaymentProvider
+  eventId    String          @map("event_id")
+  eventType  String          @map("event_type")
+  sessionRef String?         @map("session_ref")
+  orderCode  String?         @map("order_code")
+  amountSdg  Decimal?        @map("amount_sdg") @db.Decimal(14, 2)
+  outcome    String
+  receivedAt DateTime        @default(now()) @map("received_at")
+
+  @@unique([provider, eventId])
+  @@index([outcome])
+  @@map("webhook_events")
+}

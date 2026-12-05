@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
+    "strict": true, "noUncheckedIndexedAccess": true, "esModuleInterop": true,
+    "skipLibCheck": true, "resolveJsonModule": true, "isolatedModules": true,
+    "noEmit": true, "jsx": "preserve", "lib": ["ES2022", "DOM"],
+    "baseUrl": ".",
+    "paths": {
+      "@store/shared": ["packages/shared/src/index.ts"],
+      "@store/core": ["packages/core/src/index.ts"],
+      "@store/database": ["packages/database/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src", "packages/database/seed", "tests", "apps/web/app", "apps/web/lib", "vitest.config.ts"],
+  "exclude": ["node_modules", ".next"]
+}
