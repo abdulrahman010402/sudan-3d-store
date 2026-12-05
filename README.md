@@ -1,96 +1,94 @@
-# Sudan 3D Store | متجر السودان 3D
-
-**A 3D WebGL e-commerce store built for Sudan (starting in Atbara): Arabic RTL, cash on delivery in Atbara, prepaid orders with receipt review elsewhere, and a Lite Mode for weak phones and slow networks.**
+# متجر السودان 3D
 
 **أهلاً وسهلاً 👋** دا متجر إلكتروني بتقنية 3D مصمم للسودان، بيبدأ من عطبرة. الواجهة عربي (من اليمين لليسار)، الدفع كاش عند الاستلام داخل عطبرة، والدفع المسبق (بنكك وغيره) مع مراجعة الإيصال لبقية الولايات، ووضع خفيف (Lite Mode) للموبايلات الضعيفة والنت البطيء.
 
-> Status: development build. It runs end to end locally, but it is **not production-launched**. See [Known limits](#known-limits).
+> الحالة: نسخة تطوير. بتشتغل كاملة على الجهاز المحلي، لكنها **لسه ما اتطلقت للإنتاج**. شوف [الحدود المعروفة](#الحدود-المعروفة).
 
-## Screenshots
+## لقطات الشاشة
 
-Real captures from the local build are in [`docs/screenshots`](docs/screenshots):
+لقطات حقيقية من النسخة المحلية في [`docs/screenshots`](docs/screenshots):
 
-| Hero | 360 view | Product Lab |
+| الواجهة الرئيسية | عرض 360 | معمل المنتج |
 | --- | --- | --- |
 | ![Hero](docs/screenshots/hero.png) | ![Orbit](docs/screenshots/orbit-360.png) | ![Lab](docs/screenshots/lab.png) |
 
-Add your own images to that folder (for example `storefront-mobile.png`, `admin-studio.png`) and link them here.
+ضيف صورك في المجلد دا (مثلاً `storefront-mobile.png` و `admin-studio.png`) وحط روابطها هنا.
 
-## Features
+## المميزات
 
-**Storefront**
-- Arabic RTL, mobile first.
-- 3D hero, 360 orbit viewer, product Lab with hotspots, and "Try the Look" lookbooks with bundle discounts.
-- Lite Mode: posters instead of 3D, one WebGL canvas at a time, glb size budget of 2.5 MB.
-- Phone accessory matcher ("جهازك الذكي"): compatibility badges, blocks adding a case to the cart until a compatible phone model is chosen.
-- Guest cart and guest checkout with tracking code and tracking page.
+**المتجر**
+- واجهة عربية من اليمين لليسار، وتصميم للموبايل أولاً.
+- واجهة رئيسية 3D، وعارض دوراني 360، ومعمل منتج بنقاط تفاعلية، وكتالوجات "جرّب الإطلالة" بخصومات الحزم.
+- الوضع الخفيف (Lite Mode): بوسترات بدل الـ 3D، ولوحة WebGL واحدة في المرة، وحد حجم 2.5 ميغابايت لملفات glb.
+- مطابق إكسسوارات الموبايل ("جهازك الذكي"): شارات توافق، ومنع إضافة غطاء للسلة لحدي ما يتم اختيار موديل موبايل متوافق.
+- سلة وطلب للضيوف من غير تسجيل، مع كود تتبع وصفحة تتبع.
 
-**Orders and payments**
-- COD only in Atbara (Zone A), enforced on the server. Other states are prepaid.
-- Manual payment (Bankak, Ocash, Fawry, Bravo) with receipt upload, replay-fraud checks and a finance review queue.
-- Sandbox webhooks for SyberPay and Cashi (real integration needs their API docs and keys).
-- Stock: reserved at order creation, committed at dispatch, released on cancel or expiry. The database is the source of truth.
-- Shipments: local courier (Atbara) and intercity carrier with waybill photo.
-- WhatsApp notifications through an outbox (manual wa.me links by default, Cloud API optional).
+**الطلبات والدفع**
+- الدفع عند الاستلام في عطبرة بس (المنطقة A)، والسيرفر هو الي بفرض كدا. بقية الولايات دفع مسبق.
+- دفع يدوي (بنكك، أوكاش، فوري، برافو) مع رفع الإيصال، وفحص ضد تكرار الإيصالات، وطابور مراجعة مالية.
+- Webhooks تجريبية لـ SyberPay و Cashi (الربط الحقيقي محتاج وثائق الـ API ومفاتيحهم).
+- المخزون: بيتحجز عند إنشاء الطلب، وبيتأكد عند الشحن، وبيتحرر عند الإلغاء أو انتهاء المدة. قاعدة البيانات هي المصدر الأساسي.
+- الشحن: توصيل محلي (عطبرة) وناقل بين المدن مع صورة بوليصة الشحن.
+- إشعارات واتساب عن طريق صندوق صادر (روابط wa.me يدوية افتراضياً، وWhatsApp Cloud API اختياري).
 
-**Admin**
-- Role based dashboard (owner, verifier, dispatcher, content manager).
-- Products, variants, stock, staff, orders, payments, shipments.
-- 3D Studio: upload models, place hotspots, build lookbooks.
-- Append-only audit log.
+**الإدارة**
+- لوحة تحكم حسب الصلاحيات (المالك، المراجع، الموزّع، مدير المحتوى).
+- المنتجات والأنواع والمخزون والموظفين والطلبات والمدفوعات والشحنات.
+- استوديو 3D: رفع النماذج، وضع النقاط التفاعلية، وبناء الكتالوجات.
+- سجل تدقيق للإضافة فقط (لا يُعدَّل ولا يُحذف).
 
-## Tech stack
+## التقنيات المستخدمة
 
 Next.js 15, React, TypeScript, Tailwind, three.js / react-three-fiber, Prisma, PostgreSQL 16, Redis 7, npm workspaces, Vitest, Docker Compose for local services.
 
 ```
-apps/web            Next.js app (storefront, admin, API routes)
-packages/core       domain logic (inventory, shipping policy, RBAC)
-packages/database   Prisma schema, migrations, seed
-packages/shared     shared types and validators
-scripts             smoke tests, browser E2E, race test, backup/restore
-tests               unit tests
-docs                development log and screenshots
+apps/web            تطبيق Next.js (المتجر، الإدارة، مسارات API)
+packages/core       منطق النظام (المخزون، سياسة الشحن، الصلاحيات)
+packages/database   مخطط Prisma، الترحيلات، البيانات الأولية
+packages/shared     الأنواع وأدوات التحقق المشتركة
+scripts             اختبارات سريعة، اختبار متصفح، اختبار تزامن، نسخ احتياطي واستعادة
+tests               اختبارات الوحدات
+docs                سجل التطوير ولقطات الشاشة
 ```
 
-## Setup
+## التشغيل
 
-Requirements: Node 20+, Docker (for PostgreSQL and Redis).
+المتطلبات: Node 20 أو أحدث، وDocker (لـ PostgreSQL وRedis).
 
 ```bash
 git clone https://github.com/abdulrahman010402/sudan-3d-store.git
 cd sudan-3d-store
-cp .env.example .env     # on Windows PowerShell: copy .env.example .env
-npm run setup            # install, start Postgres + Redis, migrate, seed
+cp .env.example .env     # في ويندوز PowerShell: copy .env.example .env
+npm run setup            # تثبيت الحزم، تشغيل Postgres وRedis، الترحيل، البيانات الأولية
 npm run dev              # http://localhost:3000
 ```
 
-Check it works: open `http://localhost:3000/api/v1/health`. You should see `{"ok":true,"db":true,"redis":true}`.
+للتأكد إنو شغال: افتح `http://localhost:3000/api/v1/health`. لازم تشوف `{"ok":true,"db":true,"redis":true}`.
 
-Useful commands: `npm test`, `npm run typecheck`, `npm run build`, `npm run db:reset && npm run db:seed`.
+أوامر مفيدة: `npm test`, `npm run typecheck`, `npm run build`, `npm run db:reset && npm run db:seed`.
 
-No Docker? Point `DATABASE_URL` and `REDIS_URL` in `.env` at any PostgreSQL 16 and Redis 7 (Upstash works).
+ما عندك Docker؟ وجّه `DATABASE_URL` و `REDIS_URL` في ملف `.env` لأي PostgreSQL 16 وRedis 7 (Upstash بيشتغل).
 
-## Configuration and secrets
+## الإعدادات والأسرار
 
-- `.env` is git-ignored. Only `.env.example` is committed, and it contains **development placeholders only**.
-- Before any shared or live deployment, change: `SEED_OWNER_PASSWORD`, `CRON_SECRET`, `STORAGE_SIGNING_SECRET`, database credentials, and set gateway/WhatsApp secrets (`GATEWAY_*`, `WHATSAPP_TOKEN`) only in the host's secret settings.
-- The seed creates dev staff accounts with the dev password. Run with `SEED_DEV_STAFF=false` outside local development.
-- Test scripts under `scripts/` contain the same dev placeholder password for local runs only.
+- ملف `.env` مستثنى من git. الملف الوحيد الي بيترفع هو `.env.example`، وفيهو **قيم تطوير تجريبية بس**.
+- قبل أي نشر مشترك أو حقيقي، غيّر: `SEED_OWNER_PASSWORD` و `CRON_SECRET` و `STORAGE_SIGNING_SECRET` وبيانات قاعدة البيانات، وحط أسرار البوابات وواتساب (`GATEWAY_*` و `WHATSAPP_TOKEN`) في إعدادات الأسرار بالاستضافة بس.
+- البيانات الأولية بتنشئ حسابات موظفين للتطوير بكلمة سر التطوير. شغّلها بـ `SEED_DEV_STAFF=false` خارج بيئة التطوير المحلية.
+- سكربتات الاختبار في `scripts/` فيها نفس كلمة السر التجريبية للتشغيل المحلي بس.
 
-## Known limits
+## الحدود المعروفة
 
-- Payment gateways are sandbox only until real merchant keys and API docs exist.
-- Performance was measured only locally with Lighthouse (simulated mobile): home 0.87, product page 0.76 (one run each). Real Sudan networks and real phones are not tested.
-- `scripts/backup.sh` and `scripts/restore.sh` are prototypes: no single consistent snapshot, restore is not transactional, and sequences are not reset. Do not rely on them for production.
-- A dependency audit ran (`npm audit`), but there has been no full security review. Do one before going live.
-- No real product 3D models are included; test models are synthetic.
+- بوابات الدفع تجريبية بس لحدي ما تتوفر مفاتيح تاجر حقيقية ووثائق API.
+- الأداء اتقاس محلياً بس بأداة Lighthouse (موبايل محاكى): الرئيسية 0.87، صفحة المنتج 0.76 (تشغيلة واحدة لكل صفحة). شبكات السودان الحقيقية والموبايلات الحقيقية ما اتجربت.
+- `scripts/backup.sh` و `scripts/restore.sh` نماذج أولية: ما فيها لقطة موحدة وثابتة، والاستعادة مش معاملة واحدة، والتسلسلات ما بتتصفّر. ما تعتمد عليها في الإنتاج.
+- اتعمل فحص للحزم (`npm audit`)، لكن ما في مراجعة أمنية كاملة. اعملها قبل الإطلاق.
+- ما في نماذج 3D حقيقية للمنتجات؛ النماذج الموجودة تجريبية.
 
-Full step-by-step history: [`docs/DEVELOPMENT-LOG.md`](docs/DEVELOPMENT-LOG.md).
+السجل الكامل خطوة بخطوة: [`docs/DEVELOPMENT-LOG.md`](docs/DEVELOPMENT-LOG.md).
 
-## License
+## الرخصة
 
-MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Abdulrahman Mohammed.
+MIT. شوف [LICENSE](LICENSE). حقوق النشر (c) 2026 عبدالرحمن محمد.
 
 ---
-Built by Abdulrahman Mohammed, Atbara, Sudan.
+من تطوير عبدالرحمن محمد، عطبرة، السودان.
